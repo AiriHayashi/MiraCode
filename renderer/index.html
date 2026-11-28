@@ -1,0 +1,92 @@
+<!doctype html>
+<html lang="ja">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>MiraCode</title>
+    <link rel="icon" type="image/png" href="./miracode-icon.png" />
+    <style>
+      #mira-startup {
+        position: fixed;
+        inset: 0;
+        display: grid;
+        place-items: center;
+        overflow: auto;
+        background: radial-gradient(ellipse at 50% 38%, #454568, #24243b 50%, #171724 100%);
+        color: #f6f5ff;
+        font: 13px/1.5 system-ui, sans-serif;
+        text-align: center;
+      }
+      #mira-startup[hidden] { display: none; }
+      .mira-splash-content { padding: 24px; }
+      .mira-splash-content img {
+        display: block;
+        width: 84px;
+        height: 84px;
+        margin: 0 auto 18px;
+        filter: drop-shadow(0 12px 24px #0c0b2380);
+      }
+      .mira-splash-content strong { font-size: 26px; font-weight: 650; letter-spacing: -.04em; }
+      #mira-startup-message { max-width: 30ch; margin: 12px auto 0; color: #dddbee; overflow-wrap: anywhere; }
+      .mira-splash-progress {
+        width: 48px;
+        height: 3px;
+        margin: 22px auto 0;
+        border-radius: 999px;
+        overflow: hidden;
+        background: #b4b2e044;
+      }
+      .mira-splash-progress::before {
+        content: '';
+        display: block;
+        width: 50%;
+        height: 100%;
+        border-radius: inherit;
+        background: #d2caff;
+        animation: mira-loading 1.25s ease-in-out infinite alternate;
+      }
+      #mira-startup[data-failed="yes"] .mira-splash-progress { display: none; }
+      @keyframes mira-loading { from { transform: translateX(0); } to { transform: translateX(100%); } }
+      @media (prefers-reduced-motion: reduce) { .mira-splash-progress::before { animation: none; } }
+    </style>
+  </head>
+  <body>
+    <div id="root"></div>
+    <div id="mira-startup">
+      <div class="mira-splash-content">
+        <img src="./miracode-icon.png" width="84" height="84" alt="" />
+        <strong>MiraCode</strong>
+        <div class="mira-splash-progress" aria-hidden="true"></div>
+        <p id="mira-startup-message" role="status"><span style="position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)">起動中</span></p>
+      </div>
+    </div>
+    <script>
+      (() => {
+        const status = document.getElementById('mira-startup');
+        const messageNode = document.getElementById('mira-startup-message');
+        const timer = setTimeout(() => {
+          if (!status.hidden && status.dataset.failed !== 'yes') {
+            messageNode.textContent = 'MiraCode の起動に時間がかかっています。';
+          }
+        }, 8000);
+        window.miraStartup = {
+          ready() { clearTimeout(timer); if (status.dataset.failed !== 'yes') status.hidden = true; },
+          fail(message) {
+            clearTimeout(timer);
+            status.dataset.failed = 'yes';
+            status.hidden = false;
+            messageNode.setAttribute('role', 'alert');
+            messageNode.textContent = 'MiraCode を起動できませんでした。アプリを終了して、もう一度開いてください。';
+            window.mira?.reportStartupError?.(message);
+          },
+        };
+        window.addEventListener('error', event => {
+          if (status.hidden) return;
+          if (event.message) window.miraStartup.fail(event.message);
+          else if (event.target instanceof HTMLScriptElement) window.miraStartup.fail('画面の JavaScript を読み込めません。');
+        }, true);
+      })();
+    </script>
+    <script type="module" src="./main.jsx"></script>
+  </body>
+</html>

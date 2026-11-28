@@ -1,0 +1,605 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-cuskJjDOjfVCZ4YtZiNdr9qzX0oiO+UsnynR5ZukuTQ=' 'sha256-9Y/GRSUw2mVpO9wgVDzExeADmBVBXEyJOgMeCgXeSxM='; style-src 'unsafe-inline'; media-src blob:; base-uri 'none'; form-action 'none'">
+<title>Mira Video Editor</title>
+<style>
+*{box-sizing:border-box} [hidden]{display:none!important}
+body{margin:0;background:#121215;color:#f4f1f8;color-scheme:dark;font:14px system-ui}
+main{max-width:1200px;margin:auto;padding:clamp(16px,4vw,42px)}
+h1{margin:0;font-size:26px} h2{font-size:15px;margin:0 0 12px}
+.toolbar,.actions{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.toolbar{justify-content:space-between;margin-bottom:20px}
+.layout{display:grid;grid-template-columns:minmax(0,1fr) 260px;gap:12px}
+.panel{background:#1d1c22;border:1px solid #383641;border-radius:14px;padding:14px;min-width:0}
+.monitor{position:relative;background:#08080a;border-radius:9px;overflow:hidden}
+video{display:block;width:100%;aspect-ratio:16/9}
+#caption{position:absolute;bottom:8%;left:8%;right:8%;text-align:center;white-space:pre-wrap;overflow-wrap:anywhere;text-shadow:0 2px 6px black;font-weight:650;font-size:clamp(14px,2vw,26px);pointer-events:none}
+button,input,textarea,select{font:inherit;color:inherit}
+button,select,input[type=number],textarea,.file{border:1px solid #504b60;background:#292632;border-radius:8px;padding:8px 10px}
+button,.file{cursor:pointer} button:disabled{opacity:.45;cursor:default}
+.primary{background:#c9b8ff;color:#1c1532;font-weight:700}
+label{display:grid;gap:5px} fieldset{border:0;padding:0;margin:0;min-width:0}
+fieldset label{margin-bottom:12px} textarea{width:100%;resize:vertical}
+input[type=number]{width:100%} input[type=range],progress{width:100%;accent-color:#c9b8ff}
+.file input{position:absolute;width:1px;height:1px;opacity:0}.file:focus-within{outline:2px solid #c9b8ff}
+.timeline{margin-top:12px}.strip{display:flex;gap:4px;overflow:auto;min-height:55px;padding:3px}
+.strip button{flex-shrink:0;min-width:105px;text-align:left;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.strip button[aria-pressed=true]{border-color:#d6c7ff;background:#473963}
+.hint,#status{min-height:1.4em;color:#cec8d9;overflow-wrap:anywhere}
+a{color:#dbcaff}.times{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+@media(max-width:720px){.layout{grid-template-columns:1fr}}
+</style>
+
+
+</head>
+<body>
+<main>
+<header class="toolbar"><h1>Mira Video Editor</h1><div class="actions">
+<label class="file">素材を追加<input id="file" type="file" accept="video/*,.mp4,.mov,.webm" multiple></label>
+<button id="undo" disabled>元に戻す</button>
+<button id="redo" disabled>やり直す</button>
+</div></header>
+<div class="layout">
+<section class="panel" aria-label="プレビュー">
+<div class="monitor"><video id="video" playsinline preload="auto"></video><div id="caption"></div></div>
+<label>タイムラインの再生位置 <output id="time">0.00 / 0.00 秒</output>
+<input id="seek" type="range" min="0" max="0" step="0.001" value="0" disabled></label>
+<div class="actions"><button id="play" disabled>再生</button><button id="split" disabled>再生位置で分割</button></div>
+</section>
+<section class="panel"><h2>クリップ設定</h2>
+<p id="clipName" class="hint">素材を追加してください。</p>
+<fieldset id="inspector" disabled>
+<div class="times">
+<label>開始（秒）<input id="start" type="number" min="0" step="any"></label>
+<label>終了（秒）<input id="end" type="number" min="0" step="any"></label>
+</div>
+<label>音量（%）<input id="volume" type="number" min="0" max="100" step="1"></label>
+<label>テロップ<textarea id="title" rows="3" maxlength="160"></textarea></label>
+<button id="apply">変更を適用</button>
+</fieldset>
+</section>
+</div>
+<section class="panel timeline">
+<h2>タイムライン</h2>
+<div id="strip" class="strip" aria-label="クリップ一覧"></div>
+<div class="actions">
+<button id="left" disabled>左へ移動</button><button id="right" disabled>右へ移動</button>
+<button id="duplicate" disabled>複製</button><button id="remove" disabled>削除</button>
+</div>
+</section>
+<section class="panel timeline" aria-label="書き出し">
+<div class="actions">
+<label>解像度<select id="resolution"><option value="1280x720">720p</option><option value="1920x1080">1080p</option></select></label>
+<button class="primary" id="export" disabled>動画を書き出す</button>
+<button id="cancel" hidden>中止</button>
+<a id="download" hidden>動画をダウンロード</a>
+</div>
+<progress id="progress" max="1" value="0" hidden aria-label="書き出しの進捗"></progress>
+<p id="status" role="status"></p>
+</section>
+</main>
+<script>
+(function (root) {
+  function duration(clip) {
+    return clip.end - clip.start;
+  }
+
+  function total(clips) {
+    return clips.reduce((sum, clip) => sum + duration(clip), 0);
+  }
+
+  function locate(clips, seconds) {
+    let offset = 0;
+    for (let index = 0; index < clips.length; index++) {
+      const clip = clips[index];
+      const length = duration(clip);
+      if (seconds < offset + length || index === clips.length - 1) {
+        return { index, sourceTime: clip.start + Math.max(0, Math.min(length, seconds - offset)) };
+      }
+      offset += length;
+    }
+    return null;
+  }
+
+  function split(clip, at, newId) {
+    if (at - clip.start < 0.05 || clip.end - at < 0.05) {
+      throw new Error('クリップの端から0.05秒以上離れた位置を指定してください。');
+    }
+    return [{ ...clip, end:at }, { ...clip, id:newId, start:at }];
+  }
+
+  const api = { duration, total, locate, split };
+  if (typeof module !== 'undefined' && module.exports) module.exports = api;
+  else root.MiraTimeline = api;
+})(globalThis);
+</script>
+<script>
+'use strict';
+
+const { duration, total, locate, split } = MiraTimeline;
+const get = id => document.getElementById(id);
+const player = get('video');
+const seek = get('seek');
+const message = text => { get('status').textContent = text; };
+const seconds = value => value.toFixed(2);
+const assets = new Set();
+let clips = [];
+let selected = null;
+let position = 0;
+let nextId = 0;
+let preview;
+let job;
+let importing = false;
+let outputUrl;
+const undo = [];
+const redo = [];
+
+function offset(index) {
+  return total(clips.slice(0, index));
+}
+
+function syncTime(at) {
+  position = Math.min(total(clips), Math.max(0, at));
+  seek.value = position;
+  get('time').textContent = seconds(position) + ' / ' + seconds(total(clips)) + ' 秒';
+}
+
+function stopPreview() {
+  preview = undefined;
+  player.pause();
+  get('play').textContent = '再生';
+}
+
+function showAt(at) {
+  syncTime(at);
+  const mark = locate(clips, position);
+  if (!mark) {
+    player.removeAttribute('src');
+    player.load();
+    get('caption').textContent = '';
+    return;
+  }
+  const clip = clips[mark.index];
+  if (player.src !== clip.asset.url) player.src = clip.asset.url;
+  player.currentTime = mark.sourceTime;
+  player.volume = clip.volume;
+  get('caption').textContent = clip.title;
+}
+
+function render(updatePreview = true) {
+  const index = clips.findIndex(clip => clip.id === selected);
+  const clip = clips[index];
+  const locked = Boolean(job) || importing;
+  const strip = get('strip');
+  strip.replaceChildren();
+  clips.forEach((item, i) => {
+    const button = document.createElement('button');
+    button.textContent = (i + 1) + ' · ' + item.asset.name + ' · ' + seconds(duration(item)) + '秒';
+    button.title = button.textContent;
+    button.style.width = Math.min(500, 105 + duration(item) * 15) + 'px';
+    button.disabled = locked;
+    button.setAttribute('aria-pressed', String(i === index));
+    button.onclick = () => {
+      stopPreview();
+      selected = item.id;
+      position = offset(i);
+      render();
+    };
+    strip.append(button);
+  });
+  get('file').disabled = locked;
+  get('resolution').disabled = locked;
+  get('undo').disabled = locked || undo.length === 0;
+  get('redo').disabled = locked || redo.length === 0;
+  get('left').disabled = locked || index < 1;
+  get('right').disabled = locked || index < 0 || index >= clips.length - 1;
+  for (const id of ['remove', 'duplicate']) get(id).disabled = locked || !clip;
+  for (const id of ['play', 'split', 'export', 'seek']) get(id).disabled = locked || !clips.length;
+  get('inspector').disabled = locked || !clip;
+  get('clipName').textContent = clip?.asset.name || '素材を追加してください。';
+  for (const id of ['start', 'end']) get(id).max = clip?.asset.duration ?? 0;
+  get('start').value = clip?.start ?? '';
+  get('end').value = clip?.end ?? '';
+  get('volume').value = clip ? Math.round(clip.volume * 100) : '';
+  get('title').value = clip?.title ?? '';
+  seek.max = total(clips);
+  if (updatePreview) showAt(position);
+}
+
+const snapshot = () => ({ clips, selected, position });
+function restore(state) {
+  ({ clips, selected, position } = state);
+  render();
+}
+
+function commit(items, id = selected, at = position) {
+  stopPreview();
+  undo.push(snapshot());
+  if (undo.length > 40) undo.shift();
+  redo.length = 0;
+  restore({ clips:items, selected:id, position:at });
+}
+
+get('undo').onclick = () => {
+  if (!undo.length) return;
+  stopPreview();
+  redo.push(snapshot());
+  restore(undo.pop());
+};
+get('redo').onclick = () => {
+  if (!redo.length) return;
+  stopPreview();
+  undo.push(snapshot());
+  restore(redo.pop());
+};
+
+function waitForMedia(video, ready, events, signal) {
+  return new Promise((resolve, reject) => {
+    const timeout = setTimeout(() => finish(new Error('動画の読み込みがタイムアウトしました。')), 12000);
+    function finish(error) {
+      clearTimeout(timeout);
+      for (const event of events) video.removeEventListener(event, check);
+      video.removeEventListener('error', fail);
+      signal?.removeEventListener('abort', abort);
+      if (error) reject(error);
+      else resolve();
+    }
+    function check() { if (ready()) finish(); }
+    function fail() { finish(new Error('この動画を読み込めません。')); }
+    function abort() { finish(signal.reason); }
+    for (const event of events) video.addEventListener(event, check);
+    video.addEventListener('error', fail);
+    signal?.addEventListener('abort', abort, { once:true });
+    if (signal?.aborted) abort();
+    else if (video.error) fail();
+    else check();
+  });
+}
+
+function release(video) {
+  video.pause();
+  video.removeAttribute('src');
+  video.load();
+}
+
+get('file').onchange = async event => {
+  const files = [...event.target.files];
+  event.target.value = '';
+  if (!files.length || importing || job) return;
+  stopPreview();
+  importing = true;
+  render(false);
+  message('素材を読み込み中…');
+  const accepted = [];
+  const rejected = [];
+  for (const file of files) {
+    const url = URL.createObjectURL(file);
+    const probe = document.createElement('video');
+    probe.preload = 'metadata';
+    probe.src = url;
+    try {
+      await waitForMedia(probe, () => probe.readyState >= 1, ['loadedmetadata']);
+      if (probe.duration === Infinity) {
+        probe.currentTime = 1e10;
+        await waitForMedia(probe, () => Number.isFinite(probe.duration), ['durationchange', 'seeked', 'timeupdate']);
+      }
+      if (!Number.isFinite(probe.duration) || probe.duration < 0.05 || !probe.videoWidth) throw Error();
+      const asset = { url, name:file.name, duration:probe.duration };
+      assets.add(asset);
+      accepted.push({ id:++nextId, asset, start:0, end:asset.duration, volume:1, title:'' });
+    } catch {
+      URL.revokeObjectURL(url);
+      rejected.push(file.name);
+    } finally {
+      release(probe);
+    }
+  }
+  importing = false;
+  if (accepted.length) commit([...clips, ...accepted], accepted[0].id, total(clips));
+  else render(false);
+  message(rejected.length ? '読み込めなかった素材: ' + rejected.join('、') : accepted.length + ' 本追加しました。');
+};
+
+get('apply').onclick = () => {
+  const index = clips.findIndex(clip => clip.id === selected);
+  const clip = clips[index];
+  if (!clip) return;
+  const start = get('start').valueAsNumber;
+  const end = get('end').valueAsNumber;
+  const volume = get('volume').valueAsNumber / 100;
+  if (![start, end, volume].every(Number.isFinite) || start < 0 ||
+      end > clip.asset.duration || end - start < 0.05 || volume < 0 || volume > 1) {
+    message('開始と終了は素材の範囲内で0.05秒以上、音量は0〜100%で指定してください。');
+    return;
+  }
+  const items = clips.slice();
+  items[index] = { ...clip, start, end, volume, title:get('title').value.trim() };
+  commit(items, selected, offset(index));
+  message('クリップの設定を適用しました。');
+};
+
+function move(direction) {
+  const index = clips.findIndex(clip => clip.id === selected);
+  const target = index + direction;
+  if (index < 0 || target < 0 || target >= clips.length) return;
+  const items = clips.slice();
+  [items[index], items[target]] = [items[target], items[index]];
+  commit(items, selected, total(items.slice(0, target)));
+}
+get('left').onclick = () => move(-1);
+get('right').onclick = () => move(1);
+get('duplicate').onclick = () => {
+  const index = clips.findIndex(clip => clip.id === selected);
+  if (index < 0) return;
+  const items = clips.slice();
+  const newClip = { ...clips[index], id:++nextId };
+  items.splice(index + 1, 0, newClip);
+  commit(items, newClip.id, offset(index + 1));
+};
+get('remove').onclick = () => {
+  const index = clips.findIndex(clip => clip.id === selected);
+  if (index < 0) return;
+  const items = clips.filter(clip => clip.id !== selected);
+  const next = Math.min(index, items.length - 1);
+  commit(items, items[next]?.id ?? null, total(items.slice(0, Math.max(0, next))));
+};
+
+get('split').onclick = () => {
+  const mark = locate(clips, position);
+  if (!mark) return;
+  try {
+    const items = clips.slice();
+    const parts = split(items[mark.index], mark.sourceTime, nextId + 1);
+    nextId++;
+    items.splice(mark.index, 1, ...parts);
+    commit(items, parts[1].id);
+  } catch (error) {
+    message(error.message);
+  }
+};
+
+seek.oninput = () => {
+  stopPreview();
+  showAt(+seek.value);
+};
+
+async function playClip(index, at) {
+  const clip = clips[index];
+  if (!clip) {
+    stopPreview();
+    showAt(total(clips));
+    return;
+  }
+  const token = { index };
+  preview = token;
+  showAt(at);
+  get('play').textContent = '一時停止';
+  try { await player.play(); }
+  catch (error) {
+    if (preview === token) {
+      stopPreview();
+      message(error.message);
+    }
+  }
+}
+
+function updatePreview() {
+  if (!preview || player.seeking) return;
+  const { index } = preview;
+  const clip = clips[index];
+  if (player.ended || player.currentTime >= clip.end) {
+    void playClip(index + 1, offset(index + 1));
+    return;
+  }
+  syncTime(offset(index) + Math.max(0, player.currentTime - clip.start));
+}
+player.ontimeupdate = updatePreview;
+player.onended = updatePreview;
+get('play').onclick = () => {
+  if (preview) {
+    stopPreview();
+    return;
+  }
+  const at = position >= total(clips) ? 0 : position;
+  const mark = locate(clips, at);
+  if (mark) void playClip(mark.index, at);
+};
+
+function fitFrame(context, video, title) {
+  const { width, height } = context.canvas;
+  const scale = Math.min(width / video.videoWidth, height / video.videoHeight);
+  const w = video.videoWidth * scale;
+  const h = video.videoHeight * scale;
+  context.fillStyle = '#08080a';
+  context.fillRect(0, 0, width, height);
+  context.drawImage(video, (width - w) / 2, (height - h) / 2, w, h);
+  if (!title) return;
+  const fontSize = Math.round(height * 0.046);
+  context.font = '650 ' + fontSize + 'px system-ui, sans-serif';
+  context.textAlign = 'center';
+  context.textBaseline = 'middle';
+  const lines = [];
+  for (const paragraph of title.split('\n')) {
+    let line = '';
+    for (const character of paragraph) {
+      if (line && context.measureText(line + character).width > width * 0.8) {
+        lines.push(line);
+        line = '';
+      }
+      line += character;
+    }
+    lines.push(line);
+  }
+  const visible = lines.slice(0, 6);
+  const spacing = fontSize * 1.35;
+  context.fillStyle = '#fff';
+  context.shadowColor = '#000';
+  context.shadowBlur = fontSize * 0.24;
+  visible.forEach((line, index) => {
+    const y = height * 0.89 - (visible.length - 1 - index) * spacing;
+    context.fillText(line, width / 2, y);
+  });
+  context.shadowBlur = 0;
+}
+
+async function cue(channel, clip, signal) {
+  const video = channel.video;
+  channel.gain.gain.value = 0;
+  if (video.src !== clip.asset.url) video.src = clip.asset.url;
+  await waitForMedia(video, () => video.readyState >= 1, ['loadedmetadata'], signal);
+  video.currentTime = clip.start;
+  await waitForMedia(video, () => video.readyState >= 2 && !video.seeking, ['loadeddata', 'seeked', 'canplay'], signal);
+}
+
+async function recordClip(channel, clip, context, recorder, signal, onProgress) {
+  const { video, gain } = channel;
+  signal.throwIfAborted();
+  fitFrame(context, video, clip.title);
+  gain.gain.value = clip.volume;
+  let last = video.currentTime;
+  let advanced = performance.now();
+  let timer;
+  let abort;
+  try {
+    await video.play();
+    await new Promise((resolve, reject) => {
+      abort = () => reject(signal.reason);
+      signal.addEventListener('abort', abort, { once:true });
+      if (signal.aborted) return abort();
+      timer = setInterval(() => {
+        try {
+          if (video.error || recorder.state === 'inactive') throw Error('書き出し中に再生または録画が停止しました。');
+          const now = video.currentTime;
+          if (video.ended || now >= clip.end) return resolve();
+          if (now !== last) {
+            last = now;
+            advanced = performance.now();
+          }
+          if (performance.now() - advanced > 10000) throw Error('書き出し中に再生がタイムアウトしました。');
+          fitFrame(context, video, clip.title);
+          onProgress(Math.max(0, now - clip.start));
+        } catch (error) { reject(error); }
+      }, 1000 / 30);
+    });
+  } finally {
+    clearInterval(timer);
+    if (abort) signal.removeEventListener('abort', abort);
+    video.pause();
+    gain.gain.value = 0;
+  }
+}
+
+async function assemble(items, audio, dimensions, mime, signal) {
+  const canvas = document.createElement('canvas');
+  [canvas.width, canvas.height] = dimensions;
+  const context = canvas.getContext('2d', { alpha:false });
+  const destination = audio.createMediaStreamDestination();
+  const channels = Array.from({ length:2 }, () => {
+    const video = document.createElement('video');
+    video.preload = 'auto';
+    video.playsInline = true;
+    const gain = audio.createGain();
+    audio.createMediaElementSource(video).connect(gain).connect(destination);
+    return { video, gain };
+  });
+  const stream = canvas.captureStream(30);
+  const audioTrack = destination.stream.getAudioTracks()[0];
+  stream.addTrack(audioTrack);
+  let recorder;
+  try {
+    await cue(channels[0], items[0], signal);
+    fitFrame(context, channels[0].video, items[0].title);
+    recorder = new MediaRecorder(stream, { mimeType:mime, videoBitsPerSecond:dimensions[0] === 1920 ? 8000000 : 4500000 });
+    const chunks = [];
+    recorder.ondataavailable = event => { if (event.data.size) chunks.push(event.data); };
+    const result = new Promise((resolve, reject) => {
+      recorder.onstop = () => resolve(new Blob(chunks, { type:recorder.mimeType.split(';')[0] }));
+      recorder.onerror = event => reject(event.error || Error('録画に失敗しました。'));
+    });
+    result.catch(() => {});
+    recorder.start(250);
+    let completed = 0;
+    const length = total(items);
+    for (let i = 0; i < items.length; i++) {
+      const item = items[i];
+      const next = items[i + 1];
+      const nextReady = next ? cue(channels[(i + 1) % 2], next, signal) : Promise.resolve();
+      nextReady.catch(() => {});
+      await recordClip(channels[i % 2], item, context, recorder, signal, at => {
+        get('progress').value = (completed + at) / length;
+      });
+      completed += duration(item);
+      get('progress').value = completed / length;
+      await nextReady;
+    }
+    signal.throwIfAborted();
+    recorder.stop();
+    const blob = await result;
+    if (!blob.size) throw Error('書き出された動画が空です。');
+    return blob;
+  } finally {
+    if (recorder && recorder.state !== 'inactive') recorder.stop();
+    channels.forEach(({ video }) => release(video));
+    stream.getTracks().forEach(track => track.stop());
+  }
+}
+
+function clearOutput() {
+  if (outputUrl) URL.revokeObjectURL(outputUrl);
+  outputUrl = undefined;
+  get('download').hidden = true;
+  get('download').removeAttribute('href');
+}
+
+get('cancel').onclick = () => job?.abort();
+get('export').onclick = async () => {
+  if (job || importing || !clips.length) return;
+  const mime = ['video/mp4;codecs=avc1.42001f,mp4a.40.2', 'video/webm;codecs=vp8,opus', 'video/webm;codecs=vp9,opus']
+    .find(type => window.MediaRecorder?.isTypeSupported(type));
+  if (!mime || !HTMLCanvasElement.prototype.captureStream || !window.AudioContext) {
+    message('このバージョンのMiraCodeでは動画を書き出せません。');
+    return;
+  }
+  const task = new AbortController();
+  job = task;
+  const items = clips.slice();
+  const dimensions = get('resolution').value.split('x').map(Number);
+  stopPreview();
+  render(false);
+  clearOutput();
+  get('cancel').hidden = get('progress').hidden = false;
+  get('progress').value = 0;
+  message('書き出し中。この編集画面を表示したままにしてください。');
+  let audio;
+  try {
+    audio = new AudioContext();
+    await audio.resume();
+    const blob = await assemble(items, audio, dimensions, mime, task.signal);
+    task.signal.throwIfAborted();
+    outputUrl = URL.createObjectURL(blob);
+    get('download').href = outputUrl;
+    get('download').download = 'mira-timeline.' + (blob.type === 'video/mp4' ? 'mp4' : 'webm');
+    get('download').hidden = false;
+    message('書き出しが完了しました。');
+  } catch (error) {
+    message(task.signal.aborted ? '書き出しを中止しました。' : error.message);
+  } finally {
+    await audio?.close().catch(() => {});
+    job = undefined;
+    get('cancel').hidden = get('progress').hidden = true;
+    render(false);
+  }
+};
+
+window.addEventListener('pagehide', event => {
+  if (event.persisted) return;
+  job?.abort();
+  for (const asset of assets) URL.revokeObjectURL(asset.url);
+  clearOutput();
+});
+</script>
+</body>
+</html>

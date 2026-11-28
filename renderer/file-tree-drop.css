@@ -1,0 +1,38 @@
+.mira-tree-root,
+.mira-tree-branch {
+  border-radius: 7px;
+}
+
+.mira-root [data-tree-highlight='true'] {
+  background: color-mix(in srgb, var(--mira-accent) 15%, transparent);
+  box-shadow: inset 0 0 0 1px var(--mira-accent);
+}
+
+.mira-root .mira-tree-branch > .mira-file-tree-row[data-drop-over='true'] {
+  background: color-mix(in srgb, var(--mira-accent) 20%, var(--mira-surface));
+}
+
+.mira-tree-drop-label,
+.mira-tree-root-drop-label {
+  color: var(--mira-text);
+  font-size: 10px;
+  font-weight: 600;
+  pointer-events: none;
+}
+
+.mira-tree-drop-label {
+  flex: none;
+  padding: 1px 5px;
+  border: 1px solid var(--mira-border);
+  border-radius: 4px;
+  background: var(--mira-surface);
+}
+
+.mira-tree-root-drop-label {
+  display: block;
+  min-height: 18px;
+  padding-inline: 8px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}

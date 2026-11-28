@@ -1,0 +1,43 @@
+View(id: "settings", class: "settings") {
+  HStack(class: "heading") {
+    Heading(id: "title")
+    HStack(id: "window-actions", class: "actions")
+  }
+  HStack(id: "navigation", class: "navigation") {
+    Button(id: "appearance")
+    Button(id: "language")
+    Button(id: "themes")
+    Button(id: "extensions")
+    Button(id: "catalog")
+    Button(id: "github")
+    Button(id: "integration")
+  }
+  VStack(id: "appearance") {
+    List(id: "theme")
+    List(id: "opacity")
+    Grid(id: "colors", class: "palette")
+    Heading(id: "editor-colors-title")
+    Grid(id: "editor-colors", class: "palette")
+    Heading(id: "syntax-title")
+    Grid(id: "syntax", class: "palette")
+    List(id: "editor-numbers")
+    List(id: "editor-font")
+    List(id: "editor-toggles")
+    Caption(id: "appearance-hint")
+  }
+  VStack(id: "language")
+  VStack(id: "themes")
+  VStack(id: "extensions")
+  VStack(id: "catalog")
+  VStack(id: "github")
+  VStack(id: "integration")
+  Caption(id: "status")
+}
+
+Style {
+  .settings { padding: medium; }
+  .heading { layout: flex; align: center; gap: small; }
+  .actions { layout: flex; align: center; gap: small; }
+  .navigation { layout: flex; wrap: wrap; gap: small; }
+  .palette { layout: grid; columns: 2; gap: small; }
+}

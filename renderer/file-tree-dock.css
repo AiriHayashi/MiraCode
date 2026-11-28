@@ -1,0 +1,15 @@
+.mira-file-tree-dock {
+  box-sizing: border-box;
+  flex: 0 0 clamp(116px, 35vw, 236px);
+  min-height: 0;
+  min-width: 0;
+  overflow: auto;
+  padding: 42px 8px 8px;
+  border-inline-end: 1px solid var(--mira-border);
+  background: var(--mira-surface);
+  -webkit-app-region: no-drag;
+}
+
+.mira-file-tree-dock[hidden] {
+  display: none;
+}

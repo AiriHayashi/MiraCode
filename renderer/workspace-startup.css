@@ -1,0 +1,85 @@
+.mira-editor-tab-strip {
+  display: flex;
+  flex: 0 0 34px;
+  align-items: center;
+  gap: 4px;
+  font-size: 11px;
+}
+
+.mira-startup {
+  display: flex;
+  flex: 1 1 0;
+  min-height: 0;
+  flex-direction: column;
+  overflow: auto;
+  padding: clamp(16px, 5vw, 36px);
+  color: var(--mira-text);
+}
+
+.mira-startup-content,
+.mira-startup-setup {
+  width: min(100%, 460px);
+  margin: auto;
+}
+
+.mira-startup-hero {
+  display: grid;
+  justify-items: start;
+  gap: 6px;
+}
+
+.mira-startup-icon {
+  width: 52px;
+  height: 52px;
+  margin-bottom: 6px;
+  filter: drop-shadow(0 4px 9px rgb(17 16 33 / 16%));
+}
+
+.mira-startup-description {
+  color: var(--mira-muted);
+  font-size: 13px;
+  line-height: 1.6;
+}
+
+.mira-startup-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 18px;
+}
+
+.mira-startup-actions button {
+  display: inline-flex;
+  min-height: 36px;
+  align-items: center;
+  gap: 7px;
+  padding: 6px 12px;
+  border: 1px solid var(--mira-border);
+  border-radius: 10px;
+  background: var(--mira-surface);
+  font-size: 12px;
+}
+
+.mira-startup-actions button:not(.mira-primary):hover {
+  background: var(--mira-button);
+}
+
+.mira-startup-history {
+  display: grid;
+  gap: 10px;
+  margin-top: 24px;
+  padding-top: 14px;
+  border-top: 1px solid var(--mira-border);
+  font-size: 12px;
+}
+
+.mira-startup-setup {
+  display: grid;
+  gap: 14px;
+  max-width: 360px;
+  padding: 20px;
+  border: 1px solid var(--mira-border);
+  border-radius: 16px;
+  background: var(--mira-surface);
+  font-size: 12px;
+}

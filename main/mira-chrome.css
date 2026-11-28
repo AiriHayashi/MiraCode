@@ -1,0 +1,375 @@
+.mira-root {
+  --mira-tint: color-mix(in srgb, var(--mira-accent) 11%, var(--mira-bg));
+  --mira-warm: color-mix(in srgb, #bd8b82 12%, var(--mira-bg));
+  --mira-rim: rgb(255 255 255 / 62%);
+  background-image:
+    radial-gradient(ellipse at 4% -8%, var(--mira-tint), transparent 63%),
+    radial-gradient(ellipse at 110% 93%, var(--mira-warm), transparent 64%);
+}
+
+.mira-root[data-theme="dark"] {
+  --mira-rim: rgb(255 255 255 / 12%);
+}
+
+.mira-root :is(.mira-titlebar, .mira-popover) {
+  background-image:
+    url("./mira-grain.png"),
+    linear-gradient(112deg, var(--mira-tint), var(--mira-surface) 54%, var(--mira-warm));
+  background-size: 96px 96px, 100% 100%;
+  box-shadow: inset 0 1px 0 var(--mira-rim);
+}
+
+.mira-root .mira-titlebar {
+  border-bottom: 1px solid color-mix(in srgb, var(--mira-border) 65%, transparent);
+}
+
+.mira-root .mira-welcome {
+  background:
+    radial-gradient(circle at 49% 42%, var(--mira-surface), transparent 68%),
+    url("./mira-grain.png") 0 0 / 96px 96px;
+}
+
+.mira-root .mira-popover {
+  box-shadow: 0 12px 43px rgb(24 21 41 / 18%), inset 0 1px 0 var(--mira-rim);
+}
+
+.mira-root .mira-primary {
+  background: linear-gradient(155deg, color-mix(in srgb, var(--mira-accent) 70%, #334155), color-mix(in srgb, var(--mira-accent) 48%, #29243a));
+  color: #fff;
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 22%), 0 3px 8px rgb(24 21 41 / 18%);
+}
+
+.mira-root .mira-primary:hover {
+  filter: brightness(1.1);
+}
+
+.mira-root :is(button, summary):focus-visible {
+  outline: 2px solid var(--mira-accent);
+  outline-offset: 2px;
+}
+
+.mira-root .mira-code-editor :is(.monaco-editor-background, .monaco-editor .margin) {
+  background-image: url("./mira-grain.png");
+  background-size: 96px 96px;
+}
+
+.mira-root :is(.mira-code-editor, .mira-settings) {
+  margin-inline: 8px;
+  border-radius: 12px;
+}
+
+.mira-root .mira-code-editor {
+  width: calc(100% - 16px);
+}
+
+.mira-root .mira-settings {
+  margin-block: 8px;
+  background-image: url("./mira-grain.png");
+  background-size: 96px 96px;
+}
+
+.mira-panel-stack {
+  flex: 0 0 auto;
+}
+
+.mira-panel-resized > section,
+.mira-panel-resized > .mira-running-task,
+.mira-panel-resized > .mira-terminal-wrap > section {
+  height: var(--mira-panel-height);
+}
+
+.mira-running-task:not([hidden]) {
+  display: flex;
+}
+
+.mira-markdown-preview { font-size: 14px; line-height: 1.6; overflow-wrap: anywhere; }
+.mira-markdown-preview :is(h1,h2,h3,h4,h5,h6) { font-weight: 650; margin: .9em 0 .45em; }
+.mira-markdown-preview h1 { font-size: 1.65em; }
+.mira-markdown-preview h2 { font-size: 1.4em; }
+.mira-markdown-preview h3 { font-size: 1.2em; }
+.mira-markdown-preview :is(p,pre,ul,ol,table,blockquote) { margin: .65em 0; }
+.mira-markdown-preview :is(ul,ol) { padding-inline-start: 1.5em; }
+.mira-markdown-preview ul { list-style: disc; }
+.mira-markdown-preview ol { list-style: decimal; }
+.mira-markdown-preview pre { overflow-x: auto; padding: .75em; border-radius: 8px; background: var(--mira-button); }
+.mira-markdown-preview :not(pre)>code { background: var(--mira-button); padding: .1em .25em; border-radius: 4px; }
+.mira-markdown-preview :is(th,td) { padding: .25em .5em; border: 1px solid var(--mira-border); text-align: start; }
+.mira-markdown-preview blockquote { border-inline-start: 3px solid var(--mira-border); padding-inline-start: .75em; }
+.mira-markdown-preview a { text-decoration: underline; color: var(--mira-accent); }
+
+.mira-extension-note { background: color-mix(in srgb, var(--mira-accent) 13%, transparent); }
+.mira-extension-warning { background: color-mix(in srgb, #e7a23a 18%, transparent); }
+
+.mira-panel-stack { position: relative; }
+.mira-panel-edge {
+  position: absolute;
+  z-index: 5;
+  inset: -4px 0 auto;
+  height: 8px;
+  cursor: ns-resize;
+  touch-action: none;
+}
+.mira-panel-edge:focus-visible { outline: 2px solid var(--mira-accent); }
+.mira-panel-expand { display: inline-grid; place-items: center; padding: 4px; border-radius: 6px; }
+.mira-panel-expand:hover { background: var(--mira-button); }
+.mira-detached-panel > section {
+  flex: 1 1 0;
+  min-height: 0;
+  height: auto;
+  background: var(--mira-surface) !important;
+  color: var(--mira-text);
+}
+.mira-git-branch, .mira-git-badge {
+  display: inline-block;
+  padding: 1px 6px;
+  border-radius: 5px;
+  background: var(--mira-button);
+  color: var(--mira-text);
+  font-size: 10px;
+}
+.mira-git button[aria-pressed="true"] { background: var(--mira-selection, var(--mira-button)); }
+.mira-git pre [data-diff] { display: block; }
+.mira-git pre [data-diff="added"] { background: rgb(34 197 94 / 16%); }
+.mira-git pre [data-diff="removed"] { background: rgb(239 68 68 / 15%); }
+.mira-git pre [data-diff="range"] { background: rgb(99 102 241 / 15%); }
+.mira-git { overflow: auto; }
+.mira-git > div:has(pre) { min-height: 72px; }
+.mira-detached-panel .mira-git pre,
+.mira-detached-panel .mira-git input { color: var(--mira-text); }
+
+/* Circular controls occupy the existing sidebar and status-bar slots. */
+.mira-root .mira-glass-button {
+  --glass-size: 26px;
+  display: inline-grid;
+  place-items: center;
+  flex: none;
+  inline-size: var(--glass-size);
+  block-size: var(--glass-size);
+  padding: 0;
+  border: 1px solid color-mix(in srgb, var(--mira-border) 78%, transparent);
+  border-radius: 50%;
+  color: var(--mira-text);
+  background: linear-gradient(155deg,
+    color-mix(in srgb, var(--mira-surface) 84%, white 10%),
+    color-mix(in srgb, var(--mira-button) 76%, transparent));
+  backdrop-filter: blur(12px) saturate(135%);
+  box-shadow: inset 0 1px 0 var(--mira-rim), 0 2px 3px rgb(0 0 0 / 17%);
+  transition: box-shadow 140ms ease, filter 140ms ease;
+}
+.mira-root .mira-glass-tree { --glass-size: 44px; }
+.mira-root .mira-glass-button:not(:disabled):hover { filter: brightness(.96); }
+.mira-root .mira-glass-button:is(:active, [aria-pressed="true"], [aria-expanded="true"]),
+.mira-root details[open] > .mira-glass-button {
+  box-shadow: inset 0 1px 3px rgb(0 0 0 / 19%);
+}
+.mira-root .mira-glass-button:disabled { opacity: .45; }
+.mira-root .mira-status-action[data-severity="error"] { color: #bc2434; }
+.mira-root .mira-status-action[data-severity="warning"] { color: #875500; }
+.mira-root[data-theme="dark"] .mira-status-action[data-severity="error"] { color: #ff8791; }
+.mira-root[data-theme="dark"] .mira-status-action[data-severity="warning"] { color: #ffd07a; }
+.mira-status-scroll { padding: 3px 2px; scrollbar-width: none; }
+.mira-status-action::-webkit-details-marker { display: none; }
+@media (prefers-reduced-motion: reduce) {
+  .mira-root .mira-glass-button { transition: none; }
+}
+@media (prefers-reduced-transparency: reduce), (forced-colors: active) {
+  .mira-root .mira-glass-button { background: var(--mira-surface); backdrop-filter: none; }
+}
+
+.mira-root .mira-statusbar {
+  border-top: 1px solid color-mix(in srgb, var(--mira-border) 84%, transparent);
+  background: color-mix(in srgb, var(--mira-surface) 92%, var(--mira-button));
+  box-shadow: inset 0 1px 0 var(--mira-rim);
+}
+.mira-root .mira-status-action {
+  display: inline-flex;
+  justify-content: center;
+  align-items: center;
+  gap: 4px;
+  min-width: 26px;
+  height: 26px;
+  padding-inline: 5px;
+  border-radius: 5px;
+  white-space: nowrap;
+  flex: none;
+  color: var(--mira-text);
+}
+.mira-status-action:disabled { opacity: .45; }
+.mira-status-action:not(:disabled):hover,
+.mira-status-action[aria-pressed="true"],
+.mira-statusbar details[open] > summary { background: var(--mira-button); }
+.mira-root .mira-status-action:focus-visible { outline-offset: -2px; }
+.mira-workspace-toolbar {
+  position: absolute;
+  inset: auto 12px 9px auto;
+  z-index: 45;
+  display: flex;
+  align-items: center;
+  gap: 7px;
+}
+.mira-workspace-toolbar summary::-webkit-details-marker { display: none; }
+
+.mira-project-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 155px), 1fr));
+  gap: 8px;
+}
+.mira-project-card {
+  position: relative;
+  min-width: 0;
+  border: 1px solid var(--mira-border);
+  border-radius: 12px;
+  background: var(--mira-surface);
+  box-shadow: inset 0 1px 0 var(--mira-rim);
+}
+.mira-project-card:hover { background: var(--mira-button); }
+.mira-project-open { display: grid; gap: 4px; width: 100%; padding: 11px 29px 11px 11px; text-align: start; }
+.mira-project-open > * { min-width: 0; }
+.mira-project-forget { position: absolute; inset: 6px 6px auto auto; padding: 4px; border-radius: 5px; }
+.mira-project-forget:hover { background: var(--mira-selection); }
+.mira-extension-launcher { width: min(280px, calc(100vw - 70px)); }
+
+.mira-root .mira-app-settings { padding: 20px; margin: 8px; }
+.mira-app-settings .mira-settings-heading { margin-bottom: 15px; }
+.mira-app-settings .mira-settings-heading strong { font-size: 16px; }
+.mira-settings-tabs {
+  padding: 4px;
+  border-radius: 9px;
+  background: color-mix(in srgb, var(--mira-button) 76%, transparent);
+}
+.mira-settings-tabs button[aria-pressed="true"] {
+  color: var(--mira-text);
+  background: var(--mira-surface) !important;
+  box-shadow: 0 1px 3px rgb(0 0 0 / 14%);
+}
+.mira-language-row {
+  padding: 12px;
+  border: 1px solid var(--mira-border);
+  border-radius: 9px;
+}
+.mira-language-row select { padding: 4px 8px; max-width: 60%; }
+
+.mira-git-editor { background: var(--mira-bg); }
+.mira-root .mira-git-editor-panel {
+  padding: 0 6px 53px;
+  background: var(--mira-bg) !important;
+  color: var(--mira-text);
+}
+.mira-git-editor-panel .mira-git-heading {
+  min-height: 44px;
+  padding-left: 65px;
+  font-size: 13px;
+}
+.mira-git-editor-panel .mira-git-tabs {
+  gap: 5px;
+  padding-block: 7px;
+}
+.mira-git-editor-panel .mira-git-tabs button {
+  padding-inline: 10px;
+  font-size: 11px;
+}
+.mira-git-editor-panel .mira-git-changes { gap: 0; padding: 8px 0 0; }
+.mira-git-editor-panel .mira-git-files { width: clamp(120px, 34%, 240px); }
+.mira-git-editor-panel .mira-git-diff-title {
+  position: sticky;
+  inset-block-start: 0;
+  z-index: 1;
+  min-height: 32px;
+  background: var(--mira-bg);
+  font-size: 11px;
+}
+.mira-git-editor-panel pre { font-size: 11px; line-height: 1.65; }
+.mira-git-editor-panel pre [data-diff] { min-height: 1.65em; }
+.mira-git-editor-panel pre label[data-diff] { display: flex; }
+.mira-live-preview { border-inline-start: 1px solid var(--mira-border); }
+.mira-live-preview .mira-markdown-preview { padding-bottom: 54px; }
+@media (max-width: 640px) {
+  .mira-preview-split { flex-direction: column; }
+  :is(.mira-live-preview, .mira-source-split) { border-inline-start: 0; border-block-start: 1px solid var(--mira-border); }
+}
+
+.mira-markdown-preview :is(h1, h2) {
+  line-height: 1.2;
+  padding-bottom: .3em;
+  border-bottom: 1px solid var(--mira-border);
+}
+.mira-markdown-preview h1 { font-size: 1.9em; letter-spacing: -.025em; }
+.mira-markdown-preview blockquote { padding-block: .25em; }
+.mira-markdown-preview th { background: var(--mira-button); }
+.mira-markdown-preview td { vertical-align: top; }
+
+.mira-extension-split,
+.mira-extension-sidebar {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  width: min(42%, 380px);
+  border-inline-start: 1px solid color-mix(in srgb, currentColor 14%, transparent);
+}
+
+.mira-extension-sidebar {
+  width: min(35%, 320px);
+  border-inline-start: 0;
+  border-inline-end: 1px solid color-mix(in srgb, currentColor 14%, transparent);
+}
+
+
+
+.mira-agent-split { width: min(48%, 440px); }
+
+.mira-inline-extension {
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  box-sizing: border-box;
+  border-block: 1px solid color-mix(in srgb, currentColor 16%, transparent);
+}
+
+.mira-root .mira-command-result:is(:hover, :focus-visible) {
+  background: var(--mira-selection);
+  color: var(--mira-text);
+}
+
+.mira-root .monaco-editor :is(.suggest-widget, .suggest-details) {
+  --vscode-editorSuggestWidget-background: var(--mira-bg);
+  --vscode-editorSuggestWidget-border: var(--mira-border);
+  --vscode-editorSuggestWidget-foreground: var(--mira-text);
+  --vscode-editorSuggestWidget-selectedForeground: var(--mira-text);
+  --vscode-editorSuggestWidget-selectedIconForeground: var(--mira-text);
+  --vscode-editorSuggestWidget-focusOutline: var(--mira-accent);
+  --vscode-editorSuggestWidget-highlightForeground: var(--mira-accent);
+  --vscode-editorSuggestWidget-focusHighlightForeground: var(--mira-accent);
+  border-radius: 12px;
+  overflow: hidden;
+  background-color: var(--mira-bg);
+  background-image: url("./mira-grain.png"), linear-gradient(115deg, var(--mira-tint), transparent 75%);
+  background-size: 96px 96px, 100% 100%;
+  box-shadow: 0 8px 26px rgb(20 18 31 / 22%), inset 0 1px 0 var(--mira-rim);
+}
+
+.mira-root .monaco-editor .suggest-widget .monaco-list-row {
+  box-sizing: border-box;
+  padding-inline: 7px;
+}
+
+.mira-root .monaco-editor .suggest-widget .monaco-list-row.focused {
+  background-color: var(--mira-selection) !important;
+  color: var(--mira-text);
+  border-radius: 6px;
+}
+
+.mira-root .monaco-editor .suggest-widget .monaco-list-row .highlight {
+  font-weight: 650;
+}
+
+.mira-breakpoint-glyph::after {
+  content: "";
+  position: absolute;
+  inset: 50% auto auto 50%;
+  translate: -50% -50%;
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: var(--mira-error);
+}
+

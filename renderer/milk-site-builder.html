@@ -1,0 +1,348 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-umSAjhvAuG9Nv9sulPO3D0xD3475oUq9XiElQ4r/SMc='; style-src 'unsafe-inline'; img-src https:; frame-src about: 'self'; base-uri 'none'; form-action 'none'">
+<title>Mira Site Builder</title>
+<style>
+*{box-sizing:border-box} [hidden]{display:none!important}
+:root{color-scheme:dark;--bg:#131417;--panel:#1d1f24;--line:#3b3e47;--ink:#f5f4f9;--sub:#b5b5c3;--accent:#c4b5fd}
+body{margin:0;background:var(--bg);color:var(--ink);font:14px system-ui}
+button,input,textarea{font:inherit;color:inherit}
+button{cursor:pointer;background:#2b2d36;border:1px solid var(--line);border-radius:7px;padding:7px 10px}
+button:disabled{opacity:.4;cursor:default}
+button.primary{background:var(--accent);color:#221b35;font-weight:700}
+button:focus-visible,input:focus-visible,textarea:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+header.app{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:14px 20px;border-bottom:1px solid var(--line);flex-wrap:wrap}
+h1{font-size:20px;margin:0} h2{font-size:15px;margin:0 0 12px}
+.actions{display:flex;gap:6px;flex-wrap:wrap;align-items:center}
+.layout{display:grid;grid-template-columns:175px minmax(0,1fr) 255px;gap:12px;padding:12px}
+.panel{padding:12px;background:var(--panel);border:1px solid var(--line);border-radius:10px;min-width:0}
+.palette{display:grid;gap:6px}.palette button{text-align:left;cursor:grab}
+small,.hint{color:var(--sub)}
+label{display:grid;gap:5px;margin:0 0 10px}
+input:not([type=color]),textarea{padding:7px;background:#15161a;border:1px solid var(--line);border-radius:6px;width:100%}
+textarea{resize:vertical}
+.stage-head{justify-content:space-between}
+.canvas{max-width:900px;margin:12px auto 0;background:white;color:#171720;padding:8px;border-radius:7px}
+.zone{height:15px;display:grid;place-items:center;border:1px dashed transparent;border-radius:4px;color:#4c347f;font-size:11px}
+.zone.empty{height:90px;border-color:#b7accd}
+.zone.target{border-color:#6b47c5;background:#e6dbff}
+.block{border:2px solid #e8e3ed;border-radius:6px;overflow:hidden;position:relative}
+.block.selected{border-color:#7c56d2}
+.block-bar{display:flex;justify-content:space-between;align-items:center;background:#f2eff7;padding:3px 8px;color:#362a48}
+.handle{cursor:grab;background:transparent;border:0;color:#362a48;padding:3px 6px}
+.design{font:16px system-ui;overflow-wrap:anywhere}
+.design section,.design footer{padding:22px}
+.design h3{margin:0 0 9px;font-size:24px}
+.design p{margin:0 0 9px;white-space:pre-line}
+.design img{display:block;max-width:100%;max-height:190px;object-fit:contain}
+.design .hero{background:#f5f0fe}
+.design .cta{border-left:5px solid var(--site-accent)}
+.design .pill{display:inline-block;padding:5px 10px;border-radius:6px;background:var(--site-accent);color:#fff}
+.preview{display:block;width:100%;height:65vh;margin:12px auto 0;border:0;background:white;border-radius:7px}
+.preview.mobile{max-width:390px}
+.status{padding:0 14px;color:var(--sub);min-height:1.4em}
+@media(max-width:900px){.layout{grid-template-columns:150px minmax(0,1fr)}.inspector{grid-column:1/-1}}
+@media(max-width:570px){.layout{grid-template-columns:1fr}.palette{grid-template-columns:repeat(3,minmax(0,1fr))}}
+</style>
+</head>
+<body>
+<header class="app">
+  <h1>Mira Site Builder</h1>
+  <div class="actions">
+    <button id="undo" disabled>元に戻す</button>
+    <button id="redo" disabled>やり直す</button>
+    <button id="load">プロジェクトを開く</button>
+    <input id="file" type="file" accept=".json,application/json" hidden>
+    <button id="save">プロジェクトを保存</button>
+    <button class="primary" id="export">HTMLを書き出す</button>
+  </div>
+</header>
+<main class="layout">
+  <aside class="panel"><h2>ブロック</h2><div id="palette" class="palette"></div><p class="hint">中央の挿入位置にドラッグ。クリックでも追加できます。</p></aside>
+  <section class="panel">
+    <div class="actions stage-head"><h2>ページ</h2><div class="actions"><button id="preview" aria-pressed="false">プレビュー</button><button id="mobile" aria-pressed="false" hidden>モバイル幅</button></div></div>
+    <div id="canvas" class="canvas" aria-label="ページの編集キャンバス"></div>
+    <iframe id="frame" title="サイトのプレビュー" sandbox="" class="preview" hidden></iframe>
+  </section>
+  <aside class="panel inspector"><h2>サイト設定</h2>
+    <label>ページタイトル<input id="title" maxlength="120"></label>
+    <label>アクセントカラー<input id="accent" type="color"></label>
+    <h2>選択ブロック</h2>
+    <div id="fields"></div>
+    <div id="selectionActions" class="actions" hidden><button id="up">上へ</button><button id="down">下へ</button><button id="copy">複製</button><button id="remove">削除</button></div>
+  </aside>
+</main>
+<p class="status" id="status" role="status"></p>
+<script>
+'use strict';
+
+const blocks = {
+  hero: { label:'ヒーロー', defaults:{heading:'サイトのタイトル', text:'ここにサイトの紹介文を書きます。'} },
+  text: { label:'テキスト', defaults:{heading:'セクション見出し', text:'ここに本文を書きます。'} },
+  image: { label:'画像', defaults:{url:'', alt:'', text:'画像の説明'} },
+  cta: { label:'ボタン付き案内', defaults:{heading:'次のステップ', text:'詳しい情報はこちらから。', button:'詳しく見る', url:''} },
+  divider: { label:'区切り線', defaults:{} },
+  footer: { label:'フッター', defaults:{text:'© Your site'} },
+};
+const labels = {heading:'見出し',text:'本文',url:'HTTPS URL',alt:'代替テキスト',button:'ボタンのラベル'};
+const escape = value => String(value).replace(/[&<>"']/g,char=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'})[char]);
+const $ = id => document.getElementById(id);
+const maxBlocks = 60;
+const history = { undo:[],redo:[] };
+let counter=0;
+let project = {version:1,title:'新しいサイト',accent:'#6742ad',blocks:[]};
+let selected=null;
+let drag=null;
+let previewing=false;
+let mobile=false;
+
+function safeUrl(value) {
+  try {
+    const parsed=new URL(value);
+    return parsed.protocol==='https:' && !parsed.username && !parsed.password ? parsed.href : '';
+  } catch { return ''; }
+}
+function makeBlock(type,raw={}) {
+  if (!Object.hasOwn(blocks,type)) throw Error('未対応のブロックです。');
+  const contents={};
+  for (const [key,fallback] of Object.entries(blocks[type].defaults)) {
+    if (Object.hasOwn(raw,key) && typeof raw[key]!=='string') throw Error('ブロックの値を確認してください。');
+    const value=raw[key] ?? fallback;
+    if (value.length>2000 || (key==='url' && value && !safeUrl(value))) {
+      throw Error(key==='url' ? 'URLには https:// から始まるアドレスを指定してください。' : '入力は2,000文字までです。');
+    }
+    contents[key]=value;
+  }
+  return {type,id:++counter,...contents};
+}
+function fromProject(raw) {
+  if (raw?.version!==1 || typeof raw.title!=='string' || raw.title.length>120 ||
+      !/^#[a-f\d]{6}$/i.test(raw.accent) || !Array.isArray(raw.blocks) || raw.blocks.length>maxBlocks) {
+    throw Error('Mira Site BuilderのプロジェクトJSONを選んでください。');
+  }
+  return {version:1,title:raw.title,accent:raw.accent,blocks:raw.blocks.map(item=>makeBlock(item?.type,item))};
+}
+function markup(block,editing=false) {
+  const heading=block.heading ? '<'+(block.type==='hero'&&!editing?'h1':editing?'h3':'h2')+'>'+escape(block.heading)+'</'+(block.type==='hero'&&!editing?'h1':editing?'h3':'h2')+'>' : '';
+  const text=block.text ? '<p>'+escape(block.text)+'</p>' : '';
+  const url=safeUrl(block.url);
+  if (block.type==='divider') return '<hr>';
+  if (block.type==='footer') return '<footer>'+text+'</footer>';
+  if (block.type==='image') return '<section><figure>'+
+    (url ? '<img src="'+escape(url)+'" alt="'+escape(block.alt)+'" loading="lazy">' : editing ? '<p>画像のURLを指定してください。</p>' : '')+
+    (block.text ? '<figcaption>'+escape(block.text)+'</figcaption>' : '')+'</figure></section>';
+  let link='';
+  if (block.type==='cta' && (url || editing)) {
+    link=editing ? '<span class="pill">'+escape(block.button)+'</span>' :
+      '<a class="pill" href="'+escape(url)+'">'+escape(block.button)+'</a>';
+  }
+  return '<section class="'+block.type+'">'+heading+text+link+'</section>';
+}
+function html() {
+  const color=/^#[a-f\d]{6}$/i.test(project.accent) ? project.accent : '#6742ad';
+  return '<!doctype html>\n<html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">'+
+    '<title>'+escape(project.title || '新しいサイト')+'</title><style>'+
+    '*{box-sizing:border-box}body{margin:0;font:clamp(1rem,2vw,1.12rem)/1.65 system-ui;color:#201c28;background:#fff}'+
+    'section,footer{padding:clamp(1.5rem,5vw,4rem) max(6%,calc((100% - 64rem)/2));overflow-wrap:anywhere}'+
+    'h1,h2{line-height:1.15;margin:.1em 0 .5em}h1{font-size:clamp(2.5rem,8vw,5.4rem)}h2{font-size:clamp(1.5rem,5vw,2.8rem)}'+
+    'p,figcaption{white-space:pre-line}figure{margin:0}img{max-width:100%;height:auto}hr{border:0;border-top:1px solid #dbd6e1;margin:0 6%}'+
+    '.hero,footer{background:color-mix(in srgb,var(--accent) 9%,white)}.cta{border-left:5px solid var(--accent)}'+
+    '.pill{display:inline-block;background:var(--accent);color:white;padding:.65rem 1rem;border-radius:.5rem;text-shadow:0 1px 3px #0009}'+
+    ':root{--accent:'+color+'}</style></head><body><main>'+project.blocks.map(block=>markup(block)).join('\n')+'</main></body></html>';
+}
+function commit(next,id=selected) {
+  if (next===project) return;
+  history.undo.push({project,selected});
+  if (history.undo.length>40) history.undo.shift();
+  history.redo.length=0;
+  project=next;
+  selected=id;
+  render();
+}
+function restore(from,to) {
+  if (!history[from].length) return;
+  history[to].push({project,selected});
+  ({project,selected}=history[from].pop());
+  render();
+}
+function say(text) { $('status').textContent=text; }
+function add(type,index) {
+  if (project.blocks.length>=maxBlocks) return say('ブロックは60件までです。');
+  const block=makeBlock(type);
+  const entries=project.blocks.slice();
+  entries.splice(index,0,block);
+  commit({...project,blocks:entries},block.id);
+}
+function move(id,to) {
+  const from=project.blocks.findIndex(block=>block.id===id);
+  if (from<0) return;
+  const destination=to>from ? to-1 : to;
+  if (from===destination) return;
+  const entries=project.blocks.slice();
+  entries.splice(destination,0,...entries.splice(from,1));
+  commit({...project,blocks:entries},id);
+}
+function button(label,action) {
+  const element=document.createElement('button');
+  element.type='button';element.textContent=label;element.onclick=action;
+  return element;
+}
+function begin(event,operation) {
+  drag=operation;
+  event.dataTransfer.effectAllowed=operation.type ? 'copy' : 'move';
+  event.dataTransfer.setData('text/plain','Mira Site Builder');
+}
+function renderCanvas() {
+  const canvas=$('canvas');
+  canvas.replaceChildren();
+  canvas.style.setProperty('--site-accent',project.accent);
+  function zone(index) {
+    const element=document.createElement('div');
+    element.className='zone'+(project.blocks.length ? '' : ' empty');
+    if (!project.blocks.length) element.textContent='ここにドロップ';
+    element.ondragover=event=>{
+      if (!drag) return;
+      event.preventDefault();
+      event.dataTransfer.dropEffect=drag.type ? 'copy' : 'move';
+      element.classList.add('target');
+    };
+    element.ondragleave=()=>element.classList.remove('target');
+    element.ondrop=event=>{
+      if (!drag) return;
+      event.preventDefault();
+      const operation=drag;
+      drag=null;
+      element.classList.remove('target');
+      if (operation.type) add(operation.type,index);
+      else move(operation.id,index);
+    };
+    canvas.append(element);
+  }
+  project.blocks.forEach((block,index)=>{
+    zone(index);
+    const wrapper=document.createElement('article');
+    wrapper.className='block'+(block.id===selected ? ' selected' : '');
+    const bar=document.createElement('div');
+    bar.className='block-bar';
+    const control=button('⠿ '+blocks[block.type].label,()=>{selected=block.id;render();});
+    control.className='handle';control.draggable=true;
+    control.setAttribute('aria-pressed',String(block.id===selected));
+    control.ondragstart=event=>begin(event,{id:block.id});
+    bar.append(control);
+    const body=document.createElement('div');
+    body.className='design';body.innerHTML=markup(block,true);
+    body.onclick=()=>{selected=block.id;render();};
+    wrapper.append(bar,body);
+    canvas.append(wrapper);
+  });
+  zone(project.blocks.length);
+}
+function renderFields() {
+  const fields=$('fields');
+  fields.replaceChildren();
+  const index=project.blocks.findIndex(block=>block.id===selected);
+  const block=project.blocks[index];
+  $('selectionActions').hidden=!block;
+  $('up').disabled=index<=0;
+  $('down').disabled=!block||index>=project.blocks.length-1;
+  if (!block) {fields.textContent='ブロックを選んでください。';return;}
+  if (!Object.keys(blocks[block.type].defaults).length) fields.textContent='このブロックには編集項目がありません。';
+  for (const key of Object.keys(blocks[block.type].defaults)) {
+    const label=document.createElement('label');
+    label.textContent=labels[key];
+    const input=document.createElement(key==='text' ? 'textarea' : 'input');
+    input.value=block[key];
+    input.maxLength=2000;
+    if(key==='text') input.rows=4;
+    input.onchange=()=>{
+      if(input.value===block[key])return;
+      if(key==='url'&&input.value&&!safeUrl(input.value)){input.value=block[key];say('URLは https:// から指定してください。');return;}
+      const entries=project.blocks.map(item=>item.id===block.id ? {...item,[key]:input.value} : item);
+      commit({...project,blocks:entries});
+      if (previewing) $('frame').srcdoc=html();
+    };
+    label.append(input);
+    fields.append(label);
+  }
+}
+function render() {
+  $('title').value=project.title;
+  $('accent').value=project.accent;
+  $('undo').disabled=!history.undo.length;
+  $('redo').disabled=!history.redo.length;
+  renderCanvas();
+  renderFields();
+  if (previewing) $('frame').srcdoc=html();
+}
+function download(name,type,text) {
+  const url=URL.createObjectURL(new Blob([text],{type}));
+  const link=document.createElement('a');
+  link.href=url;link.download=name;link.click();
+  setTimeout(()=>URL.revokeObjectURL(url),30000);
+}
+for (const [type,definition] of Object.entries(blocks)) {
+  const control=button(definition.label,()=>add(type,project.blocks.length));
+  control.draggable=true;
+  control.ondragstart=event=>begin(event,{type});
+  $('palette').append(control);
+}
+document.addEventListener('dragend',()=>{
+  drag=null;
+  document.querySelectorAll('.zone.target').forEach(element=>element.classList.remove('target'));
+});
+$('undo').onclick=()=>restore('undo','redo');
+$('redo').onclick=()=>restore('redo','undo');
+$('title').onchange=event=>{if(event.target.value!==project.title)commit({...project,title:event.target.value});};
+$('accent').onchange=event=>{if(event.target.value!==project.accent)commit({...project,accent:event.target.value});};
+$('up').onclick=()=>move(selected,project.blocks.findIndex(block=>block.id===selected)-1);
+$('down').onclick=()=>move(selected,project.blocks.findIndex(block=>block.id===selected)+2);
+$('remove').onclick=()=>{
+  const index=project.blocks.findIndex(block=>block.id===selected);
+  if(index<0)return;
+  const entries=project.blocks.filter(block=>block.id!==selected);
+  commit({...project,blocks:entries},entries[Math.min(index,entries.length-1)]?.id??null);
+};
+$('copy').onclick=()=>{
+  const index=project.blocks.findIndex(block=>block.id===selected);
+  if(index<0)return;
+  if(project.blocks.length>=maxBlocks)return say('ブロックは60件までです。');
+  const block=makeBlock(project.blocks[index].type,project.blocks[index]);
+  const entries=project.blocks.slice();
+  entries.splice(index+1,0,block);
+  commit({...project,blocks:entries},block.id);
+};
+$('preview').onclick=()=>{
+  previewing=!previewing;
+  $('preview').setAttribute('aria-pressed',String(previewing));
+  $('preview').textContent=previewing?'編集に戻る':'プレビュー';
+  $('mobile').hidden=!previewing;
+  $('canvas').hidden=previewing;
+  $('frame').hidden=!previewing;
+  if(previewing)$('frame').srcdoc=html();
+};
+$('mobile').onclick=()=>{
+  mobile=!mobile;
+  $('mobile').setAttribute('aria-pressed',String(mobile));
+  $('frame').classList.toggle('mobile',mobile);
+};
+$('save').onclick=()=>{download('mira-site.json','application/json',JSON.stringify(project,null,2));say('プロジェクトを保存しました。');};
+$('export').onclick=()=>{download('index.html','text/html;charset=utf-8',html());say('index.htmlを書き出しました。');};
+$('load').onclick=()=>$('file').click();
+$('file').onchange=async event=>{
+  const file=event.target.files[0];
+  event.target.value='';
+  if(!file)return;
+  try {
+    if(file.size>1024*1024)throw Error('プロジェクトJSONは1 MBまでです。');
+    const loaded=fromProject(JSON.parse(await file.text()));
+    commit(loaded,loaded.blocks[0]?.id??null);
+    say('プロジェクトを読み込みました。');
+  } catch(error){say(error.message);}
+};
+render();
+</script>
+</body>
+</html>
